@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta naor the me="viewport" content="width=device-width,initial-scale=1" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>by blake</title>
 <link rel="icon" type="image/png" href="assets/brand/favicon.png" />
 <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png" />
@@ -1774,15 +1774,20 @@ addEventListener('DOMContentLoaded', () => {
     e.preventDefault(); const f = e.target, d = new FormData(f), btn = $('button[type=submit]', f), note = $('#sent');
     if (d.get('_honey')) return; // filled only by spam robots
     btn.disabled = true; const label = btn.textContent; btn.textContent = 'Sending…'; note.textContent = '';
+    // the delivery service can take a long while to answer even though it has the message, so the visitor is thanked
+    // after a moment and the request finishes on its own (keepalive lets it finish even if they leave the page);
+    // if it does come back as failed, the message below replaces the thank-you
+    const thanks = () => { f.classList.add('done'); btn.textContent = 'Sent'; note.textContent = 'Thank you. Your inquiry is in, and you’ll hear back soon.'; };
+    const early = setTimeout(thanks, 1500);
     try {
-      const r = await fetch(SEND_TO, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({
+      const r = await fetch(SEND_TO, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({
         _subject: 'Website inquiry: ' + ORD.option, _template: 'table', _captcha: 'false',
         Name: d.get('name'), Email: d.get('email'), 'Business or field': d.get('biz') || '-', Package: d.get('package') || ORD.option, Selection: ORD.detail || '-', Price: ORD.price || '-', Message: d.get('msg') || '-' }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || String(j.success) === 'false') throw new Error(j.message || 'not sent');
-      f.reset(); apply(); f.classList.add('done'); btn.textContent = 'Sent'; note.textContent = 'Thank you. Your inquiry is in, and you’ll hear back soon.';
+      clearTimeout(early); f.reset(); apply(); thanks();
     } catch (err) {
-      btn.disabled = false; btn.textContent = label; note.textContent = 'That didn’t send. Please try again, or email sitesbyblake@gmail.com.';
+      clearTimeout(early); f.classList.remove('done'); btn.disabled = false; btn.textContent = label; note.textContent = 'That didn’t send. Please try again, or email sitesbyblake@gmail.com.';
     }
   });
 
@@ -1885,4 +1890,3 @@ addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
-
